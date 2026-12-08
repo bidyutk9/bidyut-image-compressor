@@ -1,0 +1,195 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111827">
+
+  <meta name="description"
+    content="BIDYUT IMAGE COMPRESSOR - Free browser-based image compressor for JPG, PNG and WebP. Compress images, compare file sizes and download optimized images.">
+
+  <title>BIDYUT IMAGE COMPRESSOR</title>
+
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">B</div>
+      <div>
+        <h1>BIDYUT IMAGE COMPRESSOR</h1>
+        <p>Compress • Optimize • Save</p>
+      </div>
+    </div>
+
+    <button id="themeToggle" class="theme-button"
+      aria-label="Toggle dark and light theme">
+      ☀️
+    </button>
+  </header>
+
+  <main class="container">
+
+    <section class="hero">
+      <span class="eyebrow">FREE IMAGE OPTIMIZATION TOOL</span>
+      <h2>Compress Images Without Complication</h2>
+      <p>
+        Reduce image file sizes while maintaining visual quality.
+        No account. No login. No uploads to a server.
+      </p>
+    </section>
+
+    <section class="upload-section">
+      <div class="upload-box" id="dropZone">
+        <div class="upload-icon">📁</div>
+        <h3>Choose Your Images</h3>
+        <p>Drag and drop images here or select from your device.</p>
+
+        <label for="imageInput" class="primary-button">
+          Select Images
+        </label>
+
+        <input
+          type="file"
+          id="imageInput"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          hidden
+        >
+
+        <p class="file-note">Supported: JPG, JPEG, PNG, WebP</p>
+        <p class="file-note">Maximum file size: 20 MB per image</p>
+      </div>
+    </section>
+
+    <section class="settings-panel">
+      <h3>Compression Settings</h3>
+
+      <div class="setting-grid">
+
+        <div class="setting">
+          <label for="formatSelect">Output Format</label>
+          <select id="formatSelect">
+            <option value="original">Keep Original Format</option>
+            <option value="image/jpeg">JPG</option>
+            <option value="image/png">PNG</option>
+            <option value="image/webp">WebP</option>
+          </select>
+        </div>
+
+        <div class="setting">
+          <label for="qualitySlider">
+            Image Quality:
+            <strong id="qualityValue">80%</strong>
+          </label>
+
+          <input
+            type="range"
+            id="qualitySlider"
+            min="10"
+            max="100"
+            value="80"
+            step="1"
+          >
+
+          <div class="range-labels">
+            <span>Smaller file</span>
+            <span>Better quality</span>
+          </div>
+        </div>
+
+        <div class="setting">
+          <label for="resizeSelect">Image Dimensions</label>
+          <select id="resizeSelect">
+            <option value="original">Original Dimensions</option>
+            <option value="75">75% of Original</option>
+            <option value="50">50% of Original</option>
+            <option value="25">25% of Original</option>
+          </select>
+        </div>
+
+      </div>
+
+      <div class="settings-actions">
+        <button id="compressBtn" class="primary-button" disabled>
+          Compress Images
+        </button>
+
+        <button id="resetBtn" class="secondary-button">
+          Reset All
+        </button>
+      </div>
+    </section>
+
+    <section class="summary-panel" id="summaryPanel" hidden>
+      <h3>Compression Summary</h3>
+
+      <div class="summary-grid">
+        <div class="summary-card">
+          <span>Original Size</span>
+          <strong id="originalTotal">0 KB</strong>
+        </div>
+
+        <div class="summary-card">
+          <span>Compressed Size</span>
+          <strong id="compressedTotal">0 KB</strong>
+        </div>
+
+        <div class="summary-card">
+          <span>Space Saved</span>
+          <strong id="savedTotal">0 KB</strong>
+        </div>
+
+        <div class="summary-card">
+          <span>Reduction</span>
+          <strong id="savedPercent">0%</strong>
+        </div>
+      </div>
+
+      <button id="downloadAllBtn" class="primary-button" disabled>
+        Download All Images
+      </button>
+    </section>
+
+    <section class="results-section">
+      <div class="section-heading">
+        <h3>Image Results</h3>
+        <span id="imageCount">0 images</span>
+      </div>
+
+      <div id="resultsContainer" class="results-grid">
+        <div class="empty-state">
+          <div>🖼️</div>
+          <p>Your selected images will appear here.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="privacy-note">
+      <span>🔒</span>
+      <div>
+        <strong>Your Privacy Matters</strong>
+        <p>
+          Images are processed locally in your browser.
+          They are not uploaded to our server.
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <p>BIDYUT IMAGE COMPRESSOR</p>
+    <p>Compress • Optimize • Save</p>
+    <p>Created by Bidyut Kalita</p>
+    <p>© <span id="currentYear"></span> BIDYUTSCREATIONS. All rights reserved.</p>
+  </footer>
+
+  <script src="script.js"></script>
+
+</body>
+</html>
