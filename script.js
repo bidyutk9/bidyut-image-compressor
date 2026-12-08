@@ -1,6 +1,7 @@
 
 /* =====================================================
    BIDYUT IMAGE COMPRESSOR
+   Smart Compression Engine
    Compress • Optimize • Save
    Created by Bidyut Kalita
    BIDYUTSCREATIONS
@@ -43,7 +44,7 @@ let compressedImages = [];
 let isProcessing = false;
 
 // -----------------------------------------------------
-// STATUS MESSAGE
+// STATUS
 // -----------------------------------------------------
 
 const statusMessage = document.createElement("p");
@@ -58,29 +59,20 @@ statusMessage.style.cssText = `
   color: var(--muted);
 `;
 
-$("settings-panel")?.appendChild(statusMessage);
-
-// The HTML section does not have an ID, so insert status
-// below the compression settings instead.
-if (!statusMessage.parentElement) {
-  document.querySelector(".settings-panel")
-    ?.appendChild(statusMessage);
-}
+document.querySelector(".settings-panel")
+  ?.appendChild(statusMessage);
 
 function showStatus(message, type = "normal") {
   statusMessage.textContent = message;
 
-  if (type === "error") {
-    statusMessage.style.color = "var(--danger)";
-  } else if (type === "success") {
-    statusMessage.style.color = "var(--success)";
-  } else {
-    statusMessage.style.color = "var(--muted)";
-  }
+  statusMessage.style.color =
+    type === "error" ? "var(--danger)" :
+    type === "success" ? "var(--success)" :
+    "var(--muted)";
 }
 
 // -----------------------------------------------------
-// FILE SIZE FORMATTING
+// FILE SIZE
 // -----------------------------------------------------
 
 function formatBytes(bytes) {
@@ -89,14 +81,28 @@ function formatBytes(bytes) {
   }
 
   const units = ["Bytes", "KB", "MB", "GB"];
+
   const index = Math.min(
     Math.floor(Math.log(bytes) / Math.log(1024)),
     units.length - 1
   );
 
-  const value = bytes / Math.pow(1024, index);
+  return `${(bytes / Math.pow(1024, index))
+    .toFixed(index === 0 ? 0 : 2)} ${units[index]}`;
+}
 
-  return `${value.toFixed(index === 0 ? 0 : 2)} ${units[index]}`;
+// -----------------------------------------------------
+// HTML SAFETY
+// -----------------------------------------------------
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
 }
 
 // -----------------------------------------------------
@@ -127,7 +133,7 @@ function loadImage(file) {
 }
 
 // -----------------------------------------------------
-// FILE VALIDATION
+// VALIDATION
 // -----------------------------------------------------
 
 function validateFile(file) {
@@ -147,7 +153,7 @@ function validateFile(file) {
 }
 
 // -----------------------------------------------------
-// ADD SELECTED IMAGES
+// ADD IMAGES
 // -----------------------------------------------------
 
 async function addFiles(files) {
@@ -164,7 +170,6 @@ async function addFiles(files) {
       continue;
     }
 
-    // Avoid adding the same file twice.
     const duplicate = selectedImages.some(item =>
       item.file.name === file.name &&
       item.file.size === file.size &&
@@ -190,7 +195,6 @@ async function addFiles(files) {
         id: crypto.randomUUID
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random()}`,
-
         file,
         originalURL: loaded.url,
         width: loaded.width,
@@ -198,10 +202,14 @@ async function addFiles(files) {
       });
 
       added++;
+
     } catch (error) {
       errors.push(`${file.name}: ${error.message}`);
     }
   }
+
+  // New selection invalidates previous results.
+  clearCompressedResults();
 
   renderSelectedImages();
 
@@ -212,6 +220,21 @@ async function addFiles(files) {
   } else {
     showStatus("No new images were added.");
   }
+}
+
+// -----------------------------------------------------
+// CLEAR OLD RESULTS
+// -----------------------------------------------------
+
+function clearCompressedResults() {
+  compressedImages.forEach(item => {
+    URL.revokeObjectURL(item.url);
+  });
+
+  compressedImages = [];
+
+  summaryPanel.hidden = true;
+  downloadAllBtn.disabled = true;
 }
 
 // -----------------------------------------------------
@@ -286,20 +309,6 @@ function renderSelectedImages() {
 }
 
 // -----------------------------------------------------
-// SAFE HTML TEXT
-// -----------------------------------------------------
-
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[char]);
-}
-
-// -----------------------------------------------------
 // REMOVE IMAGE
 // -----------------------------------------------------
 
@@ -316,12 +325,11 @@ function removeImage(id) {
     image => image.id !== id
   );
 
-  compressedImages = compressedImages.filter(
-    image => image.id !== id
-  );
+  clearCompressedResults();
 
   renderSelectedImages();
   updateSummary();
+
   showStatus("Image removed.");
 }
 
@@ -332,11 +340,9 @@ function removeImage(id) {
 function getOutputFormat(originalType) {
   const selected = formatSelect.value;
 
-  if (selected === "original") {
-    return originalType;
-  }
-
-  return selected;
+  return selected === "original"
+    ? originalType
+    : selected;
 }
 
 function getExtension(type) {
@@ -359,12 +365,10 @@ function canvasToBlob(canvas, type, quality) {
         return;
       }
 
-      // Browsers may fall back to PNG for unsupported
-      // canvas export formats. Never mislabel the file.
       if (blob.type !== type) {
-        reject(
-          new Error(`Your browser could not export ${type}.`)
-        );
+        reject(new Error(
+          `Your browser could not export ${type}.`
+        ));
         return;
       }
 
@@ -374,7 +378,38 @@ function canvasToBlob(canvas, type, quality) {
 }
 
 // -----------------------------------------------------
-// COMPRESS ONE IMAGE
+// SMART QUALITY CANDIDATES
+// -----------------------------------------------------
+
+function getQualityCandidates(startQuality) {
+  const start = Math.max(
+    0.1,
+    Math.min(1, startQuality)
+  );
+
+  const candidates = [];
+
+  // Test the requested quality first.
+  candidates.push(start);
+
+  // Then progressively lower quality.
+  for (
+    let quality = start - 0.10;
+    quality >= 0.20;
+    quality -= 0.10
+  ) {
+    candidates.push(Number(quality.toFixed(2)));
+  }
+
+  if (!candidates.includes(0.15)) {
+    candidates.push(0.15);
+  }
+
+  return [...new Set(candidates)];
+}
+
+// -----------------------------------------------------
+// SMART IMAGE COMPRESSION
 // -----------------------------------------------------
 
 async function compressOne(item) {
@@ -398,10 +433,13 @@ async function compressOne(item) {
     );
 
     if (width * height > MAX_PIXELS) {
-      throw new Error("Output image dimensions are too large.");
+      throw new Error("Output dimensions are too large.");
     }
 
+    const outputType = getOutputFormat(item.file.type);
+
     const canvas = document.createElement("canvas");
+
     canvas.width = width;
     canvas.height = height;
 
@@ -410,14 +448,11 @@ async function compressOne(item) {
     });
 
     if (!context) {
-      throw new Error("Canvas is unavailable in this browser.");
+      throw new Error("Canvas is unavailable.");
     }
 
-    // Smooth resizing.
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
-
-    const outputType = getOutputFormat(item.file.type);
 
     // JPEG does not support transparency.
     if (outputType === "image/jpeg") {
@@ -433,35 +468,91 @@ async function compressOne(item) {
       height
     );
 
-    const quality = Number(qualitySlider.value) / 100;
+    const requestedQuality =
+      Number(qualitySlider.value) / 100;
 
-    const blob = await canvasToBlob(
-      canvas,
-      outputType,
-      quality
-    );
+    let bestBlob = null;
+
+    // PNG ignores the quality parameter.
+    // JPG and WebP receive multiple quality tests.
+    const candidates = outputType === "image/png"
+      ? [undefined]
+      : getQualityCandidates(requestedQuality);
+
+    for (const quality of candidates) {
+      const blob = await canvasToBlob(
+        canvas,
+        outputType,
+        quality
+      );
+
+      if (!bestBlob || blob.size < bestBlob.size) {
+        bestBlob = blob;
+      }
+    }
 
     canvas.width = 0;
     canvas.height = 0;
 
+    if (!bestBlob) {
+      throw new Error("Unable to generate compressed image.");
+    }
+
+    const resized =
+      width !== item.width ||
+      height !== item.height;
+
+    const converted = outputType !== item.file.type;
+
+    // IMPORTANT:
+    // If no resizing or conversion was requested,
+    // never return a larger file as a compressed result.
+    if (
+      !resized &&
+      !converted &&
+      bestBlob.size >= item.file.size
+    ) {
+      bestBlob = item.file;
+    }
+
     const originalName = item.file.name.replace(/\.[^.]+$/, "");
-    const extension = getExtension(blob.type);
+    const extension = getExtension(bestBlob.type);
 
     const outputFileName =
       `${originalName}-compressed.${extension}`;
 
-    const outputURL = URL.createObjectURL(blob);
+    const outputURL = URL.createObjectURL(bestBlob);
+
+    const difference = item.file.size - bestBlob.size;
+
+    let resultMessage = "";
+
+    if (difference > 0) {
+      resultMessage = "Successfully reduced file size";
+    } else if (difference < 0) {
+      resultMessage = "Output is larger than original";
+    } else {
+      resultMessage = "No file-size reduction";
+    }
 
     return {
       id: item.id,
       name: outputFileName,
-      blob,
+      blob: bestBlob,
       url: outputURL,
+
       originalSize: item.file.size,
-      compressedSize: blob.size,
+      compressedSize: bestBlob.size,
+
       width,
       height,
-      type: blob.type
+      type: bestBlob.type,
+
+      resized,
+      converted,
+
+      isOriginal: bestBlob === item.file,
+      resultMessage
     };
 
   } finally {
@@ -479,34 +570,31 @@ async function compressImages() {
   }
 
   isProcessing = true;
+
   compressBtn.disabled = true;
   downloadAllBtn.disabled = true;
   compressBtn.textContent = "Compressing...";
 
-  // Remove old output previews before creating new ones.
-  compressedImages.forEach(item => {
-    URL.revokeObjectURL(item.url);
-  });
+  clearCompressedResults();
 
-  compressedImages = [];
-
-  summaryPanel.hidden = true;
-
-  let successful = 0;
   const errors = [];
 
   try {
-    for (let index = 0; index < selectedImages.length; index++) {
+    for (
+      let index = 0;
+      index < selectedImages.length;
+      index++
+    ) {
       const item = selectedImages[index];
 
       showStatus(
-        `Compressing image ${index + 1} of ${selectedImages.length}...`
+        `Processing image ${index + 1} of ${selectedImages.length}...`
       );
 
       try {
         const result = await compressOne(item);
         compressedImages.push(result);
-        successful++;
+
       } catch (error) {
         errors.push(`${item.file.name}: ${error.message}`);
       }
@@ -515,28 +603,31 @@ async function compressImages() {
     renderCompressedImages();
     updateSummary();
 
-    if (successful > 0 && errors.length === 0) {
+    if (compressedImages.length && !errors.length) {
       showStatus(
-        `${successful} image(s) compressed successfully.`,
+        "Processing completed successfully.",
         "success"
       );
-    } else if (successful > 0) {
+    } else if (compressedImages.length) {
       showStatus(
-        `${successful} compressed. Some images failed: ${errors.join(" | ")}`,
+        `Some images could not be processed: ${errors.join(" | ")}`,
         "error"
       );
     } else {
       showStatus(
-        `Compression failed: ${errors.join(" | ")}`,
+        `Processing failed: ${errors.join(" | ")}`,
         "error"
       );
     }
 
   } finally {
     isProcessing = false;
+
     compressBtn.textContent = "Compress Images";
     compressBtn.disabled = selectedImages.length === 0;
-    downloadAllBtn.disabled = compressedImages.length === 0;
+
+    downloadAllBtn.disabled =
+      compressedImages.length === 0;
   }
 }
 
@@ -545,13 +636,14 @@ async function compressImages() {
 // -----------------------------------------------------
 
 function renderCompressedImages() {
-  if (compressedImages.length === 0) {
+  if (!compressedImages.length) {
     renderSelectedImages();
     return;
   }
 
   resultsContainer.innerHTML = compressedImages.map(item => {
-    const difference = item.originalSize - item.compressedSize;
+    const difference =
+      item.originalSize - item.compressedSize;
 
     const percentage = item.originalSize > 0
       ? (difference / item.originalSize) * 100
@@ -563,37 +655,53 @@ function renderCompressedImages() {
         ? `${Math.abs(percentage).toFixed(1)}% larger`
         : "No size change";
 
-    const savingClass = difference > 0
+    const statusClass = difference > 0
       ? "saving-label"
       : "";
 
+    const operation = [
+      item.converted ? "Format converted" : "",
+      item.resized ? "Resized" : "",
+      item.isOriginal ? "Original preserved" : ""
+    ].filter(Boolean).join(" · ");
+
     return `
       <article class="result-card">
+
         <div class="result-card-header">
           <h4>${escapeHTML(item.name)}</h4>
-          <p>${item.width} × ${item.height} px · ${escapeHTML(item.type)}</p>
+
+          <p>
+            ${item.width} × ${item.height} px
+            · ${escapeHTML(item.type)}
+          </p>
         </div>
 
         <img
           class="preview-image"
           src="${item.url}"
-          alt="Compressed image preview"
+          alt="Processed image preview"
         >
 
         <div class="result-info">
+
           <div class="size-comparison">
             <span>Original</span>
             <strong>${formatBytes(item.originalSize)}</strong>
           </div>
 
           <div class="size-comparison">
-            <span>Compressed</span>
+            <span>Output</span>
             <strong>${formatBytes(item.compressedSize)}</strong>
           </div>
 
-          <div class="${savingClass}">
+          <div class="${statusClass}">
             ${savingText}
           </div>
+
+          <p class="result-operation">
+            ${escapeHTML(operation || item.resultMessage)}
+          </p>
 
           <div class="result-actions">
             <button
@@ -604,7 +712,9 @@ function renderCompressedImages() {
               Download
             </button>
           </div>
+
         </div>
+
       </article>
     `;
   }).join("");
@@ -618,7 +728,7 @@ function renderCompressedImages() {
 }
 
 // -----------------------------------------------------
-// DOWNLOAD ONE IMAGE
+// DOWNLOAD ONE
 // -----------------------------------------------------
 
 function triggerDownload(url, filename) {
@@ -643,11 +753,11 @@ function downloadOne(id) {
 }
 
 // -----------------------------------------------------
-// DOWNLOAD ALL IMAGES
+// DOWNLOAD ALL
 // -----------------------------------------------------
 
 async function downloadAll() {
-  if (compressedImages.length === 0 || isProcessing) {
+  if (!compressedImages.length || isProcessing) {
     return;
   }
 
@@ -655,24 +765,29 @@ async function downloadAll() {
     "Preparing downloads. Your browser may ask permission for multiple downloads."
   );
 
-  for (let index = 0; index < compressedImages.length; index++) {
+  for (
+    let index = 0;
+    index < compressedImages.length;
+    index++
+  ) {
     const item = compressedImages[index];
 
     triggerDownload(item.url, item.name);
 
-    // Small delay between downloads.
-    await new Promise(resolve => setTimeout(resolve, 400));
+    await new Promise(resolve =>
+      setTimeout(resolve, 400)
+    );
   }
 
   showStatus("All download requests have been sent.", "success");
 }
 
 // -----------------------------------------------------
-// SUMMARY CALCULATIONS
+// SUMMARY
 // -----------------------------------------------------
 
 function updateSummary() {
-  if (compressedImages.length === 0) {
+  if (!compressedImages.length) {
     summaryPanel.hidden = true;
     downloadAllBtn.disabled = true;
     return;
@@ -722,9 +837,10 @@ qualitySlider.addEventListener("input", () => {
 // -----------------------------------------------------
 
 imageInput.addEventListener("change", async event => {
-  await addFiles(Array.from(event.target.files || []));
+  await addFiles(
+    Array.from(event.target.files || [])
+  );
 
-  // Allows selecting the same file again after removal.
   imageInput.value = "";
 });
 
@@ -751,11 +867,9 @@ imageInput.addEventListener("change", async event => {
 });
 
 dropZone.addEventListener("drop", async event => {
-  const files = Array.from(
-    event.dataTransfer?.files || []
+  await addFiles(
+    Array.from(event.dataTransfer?.files || [])
   );
-
-  await addFiles(files);
 });
 
 // -----------------------------------------------------
@@ -777,14 +891,12 @@ function resetAll() {
     URL.revokeObjectURL(item.originalURL);
   });
 
-  compressedImages.forEach(item => {
-    URL.revokeObjectURL(item.url);
-  });
+  clearCompressedResults();
 
   selectedImages = [];
-  compressedImages = [];
 
   imageInput.value = "";
+
   qualitySlider.value = 80;
   qualityValue.textContent = "80%";
 
@@ -821,16 +933,20 @@ function setTheme(theme) {
   );
 
   try {
-    localStorage.setItem("bidyut-compressor-theme", theme);
+    localStorage.setItem(
+      "bidyut-compressor-theme",
+      theme
+    );
   } catch {
     // Theme storage is optional.
   }
 }
 
 themeToggle.addEventListener("click", () => {
-  const nextTheme = document.body.classList.contains("light-theme")
-    ? "dark"
-    : "light";
+  const nextTheme =
+    document.body.classList.contains("light-theme")
+      ? "dark"
+      : "light";
 
   setTheme(nextTheme);
 });
@@ -841,6 +957,7 @@ try {
   );
 
   setTheme(savedTheme === "light" ? "light" : "dark");
+
 } catch {
   setTheme("dark");
 }
